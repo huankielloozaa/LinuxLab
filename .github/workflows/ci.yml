@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Install Rust toolchain from rust-toolchain.toml
+        run: rustup show active-toolchain
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Test engine
+        run: cargo test --locked -p linux-lab-engine
+
+      - name: Compile WASM adapter
+        run: cargo check --locked -p linux-lab-wasm --target wasm32-unknown-unknown
+
+      - name: Install wasm-pack
+        run: cargo install wasm-pack --version 0.15.1 --locked
+
+      - name: Build production site
+        run: |
+          wasm-pack build crates/wasm --target web --out-dir ../../web/pkg --release --locked
+          mkdir -p dist/pkg
+          cp web/index.html web/main.js web/styles.css dist/
+          cp web/pkg/linux_lab_wasm.js web/pkg/linux_lab_wasm_bg.wasm dist/pkg/
+
+      - name: Verify project subpath assets
+        run: |
+          mkdir -p .preview/linux-lab
+          cp -r dist/. .preview/linux-lab/
+          python3 -m http.server 8080 --directory .preview > /tmp/linux-lab-http.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          for attempt in 1 2 3 4 5; do
+            curl --fail --silent http://127.0.0.1:8080/linux-lab/ > /tmp/linux-lab-index.html && break
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:8080/linux-lab/main.js > /dev/null
+          curl --fail --silent http://127.0.0.1:8080/linux-lab/pkg/linux_lab_wasm.js > /dev/null
+          curl --fail --silent http://127.0.0.1:8080/linux-lab/pkg/linux_lab_wasm_bg.wasm > /dev/null

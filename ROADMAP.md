@@ -1,6 +1,6 @@
 # Linux Lab roadmap
 
-## Stage 1 — Terminal MVP
+## Stage 1 — Terminal fundamentals
 
 - One Polish lesson that checks whether `notatki/linux.txt` exists in the virtual file tree.
 - Six commands, keyboard history, progressive hints, reset, and completion feedback.
@@ -20,5 +20,5 @@
 ## Stage 4 — Accessibility and first release
 
 - Review keyboard navigation, focus, and screen-reader announcements.
-- Refine learner instructions and contributor documentation.
-- Prepare the first GitHub release for review and publish after approval.
+- Refine learner instructions and examples.
+- Prepare release notes and publish the first versioned release.

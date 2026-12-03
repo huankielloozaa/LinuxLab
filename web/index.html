@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Linux Lab — bezpieczny, interaktywny symulator podstaw terminala Linux." />
+    <title>Linux Lab</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="Linux Lab — strona główna">
+        <span class="brand-mark" aria-hidden="true">$_</span><span>Linux Lab</span>
+      </a>
+      <span class="stage">Lekcja 01 · Podstawy</span>
+    </header>
+    <main class="workspace">
+      <section class="lesson-panel" aria-labelledby="lesson-title">
+        <p class="eyebrow">Pierwsze kroki</p>
+        <h1 id="lesson-title">Ładowanie lekcji…</h1>
+        <p id="lesson-introduction" class="introduction"></p>
+        <div class="goal-card">
+          <p class="goal-label">Twoje zadanie</p><p id="lesson-goal" class="goal"></p>
+        </div>
+        <div class="commands" aria-labelledby="commands-title">
+          <h2 id="commands-title">Dostępne polecenia</h2>
+          <div class="command-list"><code>pwd</code><code>ls</code><code>cd</code><code>mkdir</code><code>touch</code><code>cat</code></div>
+        </div>
+        <div id="hint" class="hint" aria-live="polite" hidden></div>
+        <div class="lesson-actions">
+          <button id="hint-button" type="button">Podpowiedź <kbd>Alt</kbd>+<kbd>H</kbd></button>
+          <button id="reset-button" class="secondary" type="button">Reset <kbd>Alt</kbd>+<kbd>R</kbd></button>
+        </div>
+      </section>
+      <section class="terminal-panel" aria-labelledby="terminal-title">
+        <div class="terminal-chrome">
+          <div class="window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+          <h2 id="terminal-title">terminal — linux-lab</h2><span class="safe-badge">Wirtualny</span>
+        </div>
+        <div id="terminal" class="terminal" role="log" aria-live="polite" aria-label="Historia terminala">
+          <p class="system-message">Linux Lab MVP · bez prawdziwej powłoki i dostępu do Twoich plików.</p>
+          <div id="terminal-output"></div>
+          <form id="terminal-form" class="prompt-row" autocomplete="off">
+            <label id="prompt" for="command-input">learner@lab:~$</label>
+            <input id="command-input" name="command" type="text" aria-label="Polecenie terminala" autocapitalize="off" autocomplete="off" spellcheck="false" />
+          </form>
+        </div>
+        <div id="completion" class="completion" role="status" tabindex="-1" hidden>
+          <span aria-hidden="true">✓</span><div><strong>Zadanie zaliczone</strong><p>Plik <code>notatki/linux.txt</code> istnieje.</p></div>
+        </div>
+        <p class="keyboard-help">Enter — wykonaj · ↑/↓ — historia poleceń</p>
+      </section>
+    </main>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
