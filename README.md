@@ -1,5 +1,7 @@
 # Linux Lab
 
+Current version: `0.1.0-alpha.1`.
+
 Linux Lab is a browser-based learning environment for the Linux terminal. It pairs a Polish lesson with a safe terminal simulator so learners can practice commands without touching their real shell or files.
 
 The first lesson asks learners to create `notatki/linux.txt`. The terminal supports `pwd`, `ls`, `cd`, `mkdir`, `touch`, and `cat`, with keyboard history, progressive hints, and reset. The exercise accepts any supported sequence that creates the file at the requested path.
