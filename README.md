@@ -65,18 +65,16 @@ The static output is written to `dist/`.
 
 A local pass does not imply a GitHub pass. Until the workflows run in the connected repository, their status is **prepared, not remotely verified**.
 
-## Connect this repository to GitHub
+## Clone the repository
 
-Create an empty GitHub repository with the visibility you choose. Do not initialize it with files. Then replace the placeholder below with the URL GitHub gives you:
+Clone Linux Lab from GitHub in PowerShell.
 
 ```powershell
-git remote add origin 'YOUR_GITHUB_REPOSITORY_URL'
-git remote -v
-git push -u origin main
-git push -u origin feat/mvp-terminal
+git clone https://github.com/huankielloozaa/LinuxLab.git
+Set-Location LinuxLab
 ```
 
-After local review, push both branches and open a pull request from `feat/mvp-terminal` to `main`. Enable Pages and run its workflow only after publication is approved.
+To try a change that is still in review, switch to its pull request branch before running the local preview.
 
 ## Roadmap
 
