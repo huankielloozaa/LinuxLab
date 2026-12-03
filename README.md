@@ -65,7 +65,7 @@ The current version is `0.1.0-alpha.1`. See [ROADMAP.md](ROADMAP.md) for the pla
 ## GitHub workflows
 
 - [CI](.github/workflows/ci.yml) runs on pull requests and pushes to `main`. It checks formatting, Clippy, engine tests, WASM compilation, the production build, and asset loading under a nested URL.
-- [Deploy GitHub Pages](.github/workflows/pages.yml) runs on manual dispatch from `main` and publishes the contents of `dist/`.
+- [Deploy GitHub Pages](.github/workflows/pages.yml) publishes the build automatically on pushes to `main`. See [the Windows publishing shortcut](CONTRIBUTING.md#publish-on-windows) to commit and push in one command.
 
 ## Contributing
 

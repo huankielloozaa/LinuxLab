@@ -34,11 +34,8 @@ jobs:
         run: cargo install wasm-pack --version 0.15.1 --locked
 
       - name: Build production site
-        run: |
-          wasm-pack build crates/wasm --target web --out-dir ../../web/pkg --release --locked
-          mkdir -p dist/pkg
-          cp web/index.html web/main.js web/styles.css dist/
-          cp web/pkg/linux_lab_wasm.js web/pkg/linux_lab_wasm_bg.wasm dist/pkg/
+        shell: pwsh
+        run: ./scripts/build.ps1
 
       - name: Verify project subpath assets
         run: |
@@ -51,6 +48,10 @@ jobs:
             curl --fail --silent http://127.0.0.1:8080/linux-lab/ > /tmp/linux-lab-index.html && break
             sleep 1
           done
-          curl --fail --silent http://127.0.0.1:8080/linux-lab/main.js > /dev/null
-          curl --fail --silent http://127.0.0.1:8080/linux-lab/pkg/linux_lab_wasm.js > /dev/null
-          curl --fail --silent http://127.0.0.1:8080/linux-lab/pkg/linux_lab_wasm_bg.wasm > /dev/null
+          version="$(find dist/assets -mindepth 1 -maxdepth 1 -type d -printf '%f')"
+          [[ "$version" =~ ^[0-9a-f]{24}$ ]]
+          grep -Fq "href=\"./assets/$version/styles.css\"" /tmp/linux-lab-index.html
+          grep -Fq "src=\"./assets/$version/main.js\"" /tmp/linux-lab-index.html
+          for asset in styles.css main.js pkg/linux_lab_wasm.js pkg/linux_lab_wasm_bg.wasm; do
+            curl --fail --silent "http://127.0.0.1:8080/linux-lab/assets/$version/$asset" > /dev/null
+          done

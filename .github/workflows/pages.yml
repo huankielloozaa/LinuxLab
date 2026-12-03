@@ -1,6 +1,8 @@
 name: Deploy GitHub Pages
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -20,15 +22,15 @@ jobs:
       - name: Install Rust toolchain from rust-toolchain.toml
         run: rustup show active-toolchain
 
+      - name: Test engine
+        run: cargo test --locked -p linux-lab-engine
+
       - name: Install wasm-pack
         run: cargo install wasm-pack --version 0.15.1 --locked
 
       - name: Build static site
-        run: |
-          wasm-pack build crates/wasm --target web --out-dir ../../web/pkg --release --locked
-          mkdir -p dist/pkg
-          cp web/index.html web/main.js web/styles.css dist/
-          cp web/pkg/linux_lab_wasm.js web/pkg/linux_lab_wasm_bg.wasm dist/pkg/
+        shell: pwsh
+        run: ./scripts/build.ps1
 
       - name: Upload static artifact
         uses: actions/upload-pages-artifact@v5
