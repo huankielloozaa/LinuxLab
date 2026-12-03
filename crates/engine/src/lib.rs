@@ -8,7 +8,7 @@ pub mod parser;
 pub mod virtual_fs;
 
 use command::CommandOutput;
-use lesson::{Lesson, lesson_one};
+use lesson::{Lesson, lesson_one, lesson_two};
 use parser::parse;
 use virtual_fs::VirtualFs;
 
@@ -49,6 +49,19 @@ impl Session {
 
     pub fn reset(&mut self) {
         self.fs = (self.lesson.initial_state)();
+    }
+
+    /// Select a lesson by ID and start it with a fresh file system.
+    pub fn select_lesson(&mut self, id: &str) -> bool {
+        let Some(lesson) = [lesson_one(), lesson_two()]
+            .into_iter()
+            .find(|lesson| lesson.id == id)
+        else {
+            return false;
+        };
+        self.lesson = lesson;
+        self.reset();
+        true
     }
 
     #[must_use]
@@ -123,5 +136,72 @@ mod tests {
         assert!(!session.is_complete());
         assert!(!session.file_system().exists("/home/learner/notatki"));
         assert_eq!(session.execute("pwd").stdout, "/home/learner\n");
+    }
+
+    #[test]
+    fn copy_lesson_checks_the_contents_and_resets_independently() {
+        let mut session = Session::new();
+        assert!(session.select_lesson("copy-linux-notes"));
+        let original = session.execute("cat linux.txt").stdout;
+        assert_ne!(original, "");
+
+        run(
+            &mut session,
+            &["touch linux-kopia.txt", "cp linux.txt inna.txt"],
+        );
+        assert!(!session.is_complete());
+        run(&mut session, &["cp linux.txt ./linux-kopia.txt"]);
+        assert!(session.is_complete());
+        assert_eq!(session.execute("cat linux-kopia.txt").stdout, original);
+        assert_eq!(session.execute("cat linux.txt").stdout, original);
+
+        run(&mut session, &["touch pusty.txt", "cp pusty.txt linux.txt"]);
+        assert!(!session.is_complete());
+
+        session.reset();
+        assert!(!session.is_complete());
+        assert_eq!(session.execute("cat linux.txt").stdout, original);
+        assert!(session.select_lesson("create-linux-notes"));
+        assert!(!session.file_system().exists("linux.txt"));
+        assert!(!session.select_lesson("unknown"));
+        assert_eq!(session.lesson().id, "create-linux-notes");
+    }
+
+    #[test]
+    fn copy_accepts_directory_destinations_and_rejects_bad_paths() {
+        let mut session = Session::new();
+        assert!(session.select_lesson("copy-linux-notes"));
+        run(
+            &mut session,
+            &[
+                "mkdir backup",
+                "cp /home/learner/linux.txt backup/",
+                "cd backup",
+                "cp linux.txt ../linux-kopia.txt",
+            ],
+        );
+        assert!(session.is_complete());
+
+        run(
+            &mut session,
+            &["mkdir occupied", "mkdir occupied/linux.txt"],
+        );
+        for command in [
+            "cp linux.txt ./linux.txt",
+            "cp linux.txt .",
+            "cp ../backup ignored",
+            "cp missing ../linux-kopia.txt",
+            "cp linux.txt missing/copy.txt",
+            "cp linux.txt missing/",
+            "cp linux.txt/ ../linux-kopia.txt",
+            "cp linux.txt occupied",
+        ] {
+            let result = session.execute(command);
+            assert_ne!(result.exit_code, 0, "{command}");
+            assert!(!result.stderr.is_empty(), "{command}");
+            assert!(session.is_complete(), "{command}");
+        }
+        assert!(!session.file_system().exists("missing"));
+        assert!(!session.file_system().exists("ignored"));
     }
 }

@@ -1,6 +1,7 @@
 import init, { WasmSession } from "./pkg/linux_lab_wasm.js";
 
 const elements = {
+  lessonSelect: document.querySelector("#lesson-select"),
   title: document.querySelector("#lesson-title"),
   introduction: document.querySelector("#lesson-introduction"),
   goal: document.querySelector("#lesson-goal"),
@@ -13,19 +14,28 @@ const elements = {
   input: document.querySelector("#command-input"),
   prompt: document.querySelector("#prompt"),
   completion: document.querySelector("#completion"),
+  completionMessage: document.querySelector("#completion-message"),
 };
 
 await init();
 const session = new WasmSession();
-const lesson = JSON.parse(session.lesson_json);
+let lesson;
 const history = [];
 let historyIndex = 0;
 let hintIndex = 0;
 
-elements.title.textContent = lesson.title;
-elements.introduction.textContent = lesson.introduction;
-elements.goal.textContent = lesson.goal;
+renderLesson();
+elements.lessonSelect.disabled = false;
 elements.input.focus();
+
+function renderLesson() {
+  lesson = JSON.parse(session.lesson_json);
+  elements.lessonSelect.value = lesson.id;
+  elements.title.textContent = lesson.title;
+  elements.introduction.textContent = lesson.introduction;
+  elements.goal.textContent = lesson.goal;
+  elements.completionMessage.textContent = lesson.success_message;
+}
 
 function displayPath(path) {
   return path === "/home/learner" ? "~" : path.replace("/home/learner", "~");
@@ -43,10 +53,7 @@ function renderStatus(result) {
   elements.prompt.textContent = `learner@lab:${displayPath(result.cwd)}$`;
   appendLine(result.stdout, "stdout");
   appendLine(result.stderr, "stderr");
-  if (result.complete) {
-    elements.completion.hidden = false;
-    elements.completion.focus({ preventScroll: true });
-  }
+  elements.completion.hidden = !result.complete;
   elements.terminal.scrollTop = elements.terminal.scrollHeight;
 }
 
@@ -84,19 +91,27 @@ function showHint() {
   elements.input.focus();
 }
 
-function reset() {
-  const result = JSON.parse(session.reset());
+function clearSession(result) {
   elements.output.replaceChildren();
-  elements.completion.hidden = true;
   elements.hint.hidden = true;
   hintIndex = 0;
   history.length = 0;
   historyIndex = 0;
-  appendLine("Sesja została zresetowana.", "system-message");
+  elements.input.value = "";
   renderStatus(result);
+}
+
+function reset() {
+  clearSession(JSON.parse(session.reset()));
+  appendLine("Sesja została zresetowana.", "system-message");
   elements.input.focus();
 }
 
+elements.lessonSelect.addEventListener("change", () => {
+  const status = session.select_lesson(elements.lessonSelect.value);
+  renderLesson();
+  if (status !== undefined) clearSession(JSON.parse(status));
+});
 elements.hintButton.addEventListener("click", showHint);
 elements.resetButton.addEventListener("click", reset);
 document.addEventListener("keydown", (event) => {
