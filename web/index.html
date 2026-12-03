@@ -2,49 +2,72 @@
 <html lang="pl">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Linux Lab — bezpieczny, interaktywny symulator podstaw terminala Linux." />
-    <title>Linux Lab</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
+    <meta name="description" content="LinuxLab — bezpieczny, interaktywny symulator podstaw terminala Linux." />
+    <title>LinuxLab</title>
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
     <header class="topbar">
-      <a class="brand" href="./" aria-label="Linux Lab — strona główna">
-        <span class="brand-mark" aria-hidden="true">$_</span><span>Linux Lab</span>
-      </a>
+      <div class="shell topbar-inner">
+        <a class="brand" href="./" aria-label="LinuxLab — strona główna">
+          <span class="brand-mark" aria-hidden="true">&gt;_</span><span>LinuxLab</span>
+        </a>
+        <a class="repository-link" href="https://github.com/huankielloozaa/LinuxLab">
+          GitHub <span aria-hidden="true">↗</span>
+        </a>
+      </div>
     </header>
-    <div class="layout">
-      <aside class="lesson-sidebar">
-        <h2 class="sidebar-title">Lekcje</h2>
-        <div class="course-progress">
-          <label for="course-progress">Postęp <span id="progress-count">0/8</span></label>
-          <progress id="course-progress" value="0" max="8"></progress>
-        </div>
+    <div class="shell layout">
+      <aside class="lesson-sidebar" aria-label="Lekcje i postęp">
+        <h2 class="sidebar-title">Spis lekcji <span id="lesson-total" aria-hidden="true"></span></h2>
         <details id="lesson-picker" class="lesson-picker" open>
           <summary id="lesson-summary">Wybierz lekcję</summary>
           <nav id="lesson-nav" class="lesson-nav" aria-label="Wybierz lekcję"></nav>
         </details>
+        <div class="course-progress">
+          <label for="course-progress">Postęp <span id="progress-count"></span></label>
+          <progress id="course-progress" value="0" max="1"></progress>
+        </div>
       </aside>
-      <main class="workspace">
-        <section id="lesson-panel" class="lesson-panel" aria-labelledby="lesson-title">
+
+      <main class="workspace" aria-labelledby="lesson-title">
+        <header class="lesson-heading">
+          <p id="lesson-number" class="lesson-position"></p>
           <h1 id="lesson-title" tabindex="-1">Ładowanie lekcji…</h1>
           <p id="lesson-introduction" class="introduction"></p>
+        </header>
+
+        <section id="lesson-panel" class="lesson-panel" aria-labelledby="exercise-title">
           <div class="exercise">
-            <h2>Zadanie</h2>
+            <h2 id="exercise-title">Zadanie</h2>
             <p id="lesson-goal" class="goal"></p>
+            <p id="lesson-note" class="lesson-note" hidden>Polecenia zmieniają tylko pliki w wirtualnym systemie LinuxLab.</p>
           </div>
           <div class="lesson-actions">
-            <button id="hint-button" type="button" aria-keyshortcuts="Alt+H">Podpowiedź <kbd><kbd>Alt</kbd>+<kbd>H</kbd></kbd></button>
-            <button id="reset-button" class="secondary" type="button" aria-keyshortcuts="Alt+U Alt+R">Reset <kbd><kbd>Alt</kbd>+<kbd>U</kbd></kbd></button>
+            <button id="hint-button" type="button" aria-controls="hint" aria-expanded="false" aria-keyshortcuts="Alt+H">
+              Podpowiedź <span aria-hidden="true">→</span>
+            </button>
+            <button id="reset-button" class="secondary" type="button" aria-keyshortcuts="Alt+U Alt+R">Reset</button>
           </div>
           <div id="hint" class="hint" aria-live="polite" hidden>
             <p id="hint-count" class="hint-count"></p>
             <p id="hint-text"></p>
             <pre id="hint-example" hidden><code id="hint-code"></code></pre>
           </div>
-          <p class="lesson-tools">Przydatne polecenia <span id="lesson-commands"></span></p>
+          <div id="completion" class="completion" hidden>
+            <div class="completion-status" role="status">
+              <span aria-hidden="true">✓</span>
+              <div><strong>Zadanie zaliczone</strong><p id="completion-message"></p></div>
+            </div>
+            <button id="next-lesson" class="next-lesson" type="button" hidden>Następna lekcja <span aria-hidden="true">→</span></button>
+          </div>
+          <div class="lesson-tools">
+            <h2>Przydatne polecenia</h2>
+            <p id="lesson-commands"></p>
+          </div>
           <details class="cheatsheet">
-            <summary>Ściąga ze wszystkich poleceń</summary>
+            <summary>Ściąga z poleceń</summary>
             <dl>
               <dt><code>pwd</code></dt><dd>Pokazuje bieżący katalog.</dd>
               <dt><code>ls</code></dt><dd>Wyświetla zawartość katalogu.</dd>
@@ -57,30 +80,33 @@
             </dl>
           </details>
         </section>
+
         <section class="terminal-panel terminal-frame" aria-labelledby="terminal-title">
           <div class="terminal-chrome">
-            <span class="window-dots" aria-hidden="true"><span></span><span></span><span></span></span>
-            <h2 id="terminal-title">Terminal</h2>
+            <h2 id="terminal-title"><span aria-hidden="true">&gt;_</span> Terminal</h2>
+            <span class="terminal-kind">Wirtualny FS</span>
           </div>
-          <div id="terminal" class="terminal" role="log" aria-live="polite" aria-label="Historia terminala">
-            <p class="system-message">Polecenia działają w wirtualnym systemie plików.</p>
+          <p class="terminal-directory">Katalog <code id="current-directory">~/</code></p>
+          <div id="terminal" class="terminal" role="log" tabindex="0" aria-label="Historia terminala">
             <div id="terminal-output"></div>
-            <form id="terminal-form" class="prompt-row" autocomplete="off">
-              <label id="prompt" for="command-input">learner@lab:~$</label>
-              <input id="command-input" name="command" type="text" aria-label="Polecenie terminala" aria-describedby="keyboard-help" autocapitalize="off" autocomplete="off" enterkeyhint="go" spellcheck="false" />
-            </form>
           </div>
-          <p id="keyboard-help" class="keyboard-help">Enter — wykonaj · ↑/↓ — historia poleceń</p>
-          <div id="completion" class="completion" hidden>
-            <div class="completion-status" role="status">
-              <span aria-hidden="true">✓</span>
-              <div><strong>Zadanie zaliczone</strong><p id="completion-message"></p></div>
-            </div>
-            <button id="next-lesson" class="next-lesson" type="button" hidden>Następna lekcja <span aria-hidden="true">→</span></button>
+          <div class="terminal-input-area">
+            <form id="terminal-form" autocomplete="off">
+              <label class="command-label" for="command-input">Polecenie</label>
+              <div class="prompt-row">
+                <span id="prompt" aria-hidden="true">learner@lab:~$</span>
+                <input id="command-input" name="command" type="text" aria-describedby="keyboard-help" autocapitalize="off" autocomplete="off" enterkeyhint="go" spellcheck="false" />
+                <kbd class="enter-key" aria-hidden="true">Enter</kbd>
+              </div>
+            </form>
+            <p id="keyboard-help" class="keyboard-help"><span>↑ / ↓</span> Historia poleceń <span class="enter-help">· Enter wykonuje</span></p>
           </div>
         </section>
       </main>
     </div>
+    <footer class="shell footer">
+      <span>LinuxLab / Przestrzeń ćwiczeń</span><span>Rust + WebAssembly</span>
+    </footer>
     <script type="module" src="./main.js"></script>
   </body>
 </html>

@@ -4,11 +4,14 @@ const elements = {
   lessonNav: document.querySelector("#lesson-nav"),
   lessonPicker: document.querySelector("#lesson-picker"),
   lessonSummary: document.querySelector("#lesson-summary"),
+  lessonTotal: document.querySelector("#lesson-total"),
+  lessonNumber: document.querySelector("#lesson-number"),
   progress: document.querySelector("#course-progress"),
   progressCount: document.querySelector("#progress-count"),
   title: document.querySelector("#lesson-title"),
   introduction: document.querySelector("#lesson-introduction"),
   goal: document.querySelector("#lesson-goal"),
+  note: document.querySelector("#lesson-note"),
   commands: document.querySelector("#lesson-commands"),
   hint: document.querySelector("#hint"),
   hintCount: document.querySelector("#hint-count"),
@@ -22,6 +25,7 @@ const elements = {
   form: document.querySelector("#terminal-form"),
   input: document.querySelector("#command-input"),
   prompt: document.querySelector("#prompt"),
+  directory: document.querySelector("#current-directory"),
   completion: document.querySelector("#completion"),
   completionMessage: document.querySelector("#completion-message"),
   nextLesson: document.querySelector("#next-lesson"),
@@ -29,7 +33,8 @@ const elements = {
 
 await init();
 const session = new WasmSession();
-const narrowLayout = window.matchMedia("(max-width: 64rem)");
+const narrowLayout = window.matchMedia("(width < 1120px)");
+const phoneLayout = window.matchMedia("(width < 760px)");
 const lessonList = JSON.parse(session.lessons_json);
 const lessonButtons = lessonList.map(createLessonButton);
 const completed = new Set();
@@ -44,7 +49,10 @@ renderProgress();
 elements.lessonNav.append(...lessonButtons);
 syncPicker();
 narrowLayout.addEventListener("change", syncPicker);
-if (!narrowLayout.matches) elements.input.focus({ preventScroll: true });
+
+function formatLessonNumber(number) {
+  return String(number).padStart(2, "0");
+}
 
 function syncPicker() {
   elements.lessonPicker.open = !narrowLayout.matches;
@@ -59,7 +67,7 @@ function createLessonButton(entry, index) {
 
   const number = document.createElement("span");
   number.className = "lesson-number";
-  number.textContent = String(index + 1).padStart(2, "0");
+  number.textContent = formatLessonNumber(index + 1);
   number.setAttribute("aria-hidden", "true");
   const title = document.createElement("span");
   title.textContent = entry.title;
@@ -96,9 +104,13 @@ function renderLesson() {
     button.setAttribute("aria-pressed", String(index === activeIndex));
   });
   elements.lessonSummary.textContent = `Lekcja ${activeIndex + 1} z ${lessonButtons.length} · ${lesson.title}`;
+  elements.lessonTotal.textContent = formatLessonNumber(lessonButtons.length);
+  elements.lessonNumber.textContent = `Lekcja ${formatLessonNumber(activeIndex + 1)} / ${formatLessonNumber(lessonButtons.length)}`;
   elements.title.textContent = lesson.title;
-  elements.introduction.textContent = lesson.introduction;
-  elements.goal.textContent = lesson.goal;
+  const firstLesson = activeIndex === 0;
+  elements.introduction.textContent = firstLesson ? "Pierwsze kroki z plikami w terminalu." : lesson.introduction;
+  elements.note.hidden = !firstLesson;
+  renderGoal(lesson.goal, firstLesson);
   elements.commands.replaceChildren(...lesson.commands.map((command) => {
     const code = document.createElement("code");
     code.textContent = command;
@@ -108,41 +120,87 @@ function renderLesson() {
   elements.nextLesson.hidden = activeIndex + 1 >= lessonList.length;
 }
 
-function displayPath(path) {
-  return path === "/home/learner" ? "~" : path.replace("/home/learner", "~");
+function renderGoal(text, firstLesson) {
+  const file = firstLesson ? /^(.+) (\S+\/\S+)$/.exec(text) : null;
+  elements.goal.classList.toggle("goal-with-file", Boolean(file));
+  if (file) {
+    const path = document.createElement("code");
+    path.textContent = file[2];
+    elements.goal.replaceChildren(file[1], path);
+    return;
+  }
+  const parts = text.split(/((?:\/?[\w-]+\/)+[\w-]+(?:\.txt)?|\b[\w-]+\.txt\b)/);
+  elements.goal.replaceChildren(...parts.map((part, index) => {
+    if (index % 2 === 0) return part;
+    const code = document.createElement("code");
+    code.textContent = part;
+    return code;
+  }));
 }
 
-function appendLine(text, className = "") {
-  if (!text) return;
+function displayPath(path) {
+  if (path === "/home/learner") return "~";
+  return path.startsWith("/home/learner/") ? `~${path.slice("/home/learner".length)}` : path;
+}
+
+function terminalLine(text, className) {
   const line = document.createElement("pre");
   line.className = className;
   line.textContent = text.replace(/\n$/, "");
-  elements.output.append(line);
+  return line;
+}
+
+function appendCommand(command, result) {
+  const historyView = elements.terminal;
+  const wasAtEnd = historyView.scrollHeight - historyView.clientHeight - historyView.scrollTop <= 24;
+  const entry = document.createElement("div");
+  entry.className = "terminal-entry";
+  const commandLine = document.createElement("div");
+  commandLine.className = "terminal-command";
+  const symbol = document.createElement("span");
+  symbol.textContent = "$";
+  symbol.setAttribute("aria-hidden", "true");
+  commandLine.append(symbol, terminalLine(command, "command"));
+  entry.append(commandLine);
+  if (result.stdout) entry.append(terminalLine(result.stdout, "stdout"));
+  if (result.stderr) entry.append(terminalLine(result.stderr, "stderr"));
+  elements.output.append(entry);
+  if (wasAtEnd) historyView.scrollTop = historyView.scrollHeight;
 }
 
 function renderStatus(result) {
-  elements.prompt.textContent = `learner@lab:${displayPath(result.cwd)}$`;
-  appendLine(result.stdout, "stdout");
-  appendLine(result.stderr, "stderr");
+  const path = displayPath(result.cwd);
+  elements.prompt.textContent = `learner@lab:${path}$`;
+  elements.directory.textContent = path === "~" ? "~/" : path;
   if (result.complete && !completed.has(lesson.id)) {
     completed.add(lesson.id);
     renderProgress();
   }
   elements.completion.hidden = !result.complete;
-  elements.terminal.scrollTop = elements.terminal.scrollHeight;
 }
 
 elements.form.addEventListener("submit", (event) => {
   event.preventDefault();
   const command = elements.input.value.trim();
   if (!command) return;
-  appendLine(`${elements.prompt.textContent} ${command}`, "command");
   history.push(command);
   historyIndex = history.length;
   elements.input.value = "";
-  renderStatus(JSON.parse(session.execute(command)));
-  elements.input.focus();
+  const result = JSON.parse(session.execute(command));
+  appendCommand(command, result);
+  renderStatus(result);
 });
+
+function keepPromptVisible() {
+  const viewport = window.visualViewport;
+  if (!phoneLayout.matches || !viewport || document.activeElement !== elements.input) return;
+  const bottom = elements.input.getBoundingClientRect().bottom;
+  const overflow = bottom - (viewport.offsetTop + viewport.height) + 12;
+  if (overflow > 0) window.scrollBy(0, overflow);
+}
+
+elements.input.addEventListener("focus", keepPromptVisible);
+window.visualViewport?.addEventListener("resize", keepPromptVisible);
 
 elements.input.addEventListener("keydown", (event) => {
   if (event.key === "ArrowUp" && historyIndex > 0) {
@@ -160,6 +218,7 @@ elements.input.addEventListener("keydown", (event) => {
 function showHint() {
   const lastHint = hintIndex === lesson.hints.length - 1;
   elements.hint.hidden = false;
+  elements.hintButton.setAttribute("aria-expanded", "true");
   elements.hintCount.textContent = `Wskazówka ${hintIndex + 1}/${lesson.hints.length}`;
   elements.hintText.textContent = lesson.hints[hintIndex];
   elements.hintExample.hidden = !lastHint;
@@ -169,7 +228,9 @@ function showHint() {
 
 function clearSession(result) {
   elements.output.replaceChildren();
+  elements.terminal.scrollTop = 0;
   elements.hint.hidden = true;
+  elements.hintButton.setAttribute("aria-expanded", "false");
   hintIndex = 0;
   history.length = 0;
   historyIndex = 0;
@@ -178,10 +239,11 @@ function clearSession(result) {
 }
 
 function reset() {
+  const fromNext = document.activeElement === elements.nextLesson;
   clearSession(JSON.parse(session.reset()));
   if (completed.delete(lesson.id)) renderProgress();
-  appendLine("Sesja została zresetowana.", "system-message");
-  elements.input.focus();
+  elements.output.append(terminalLine("Sesja została zresetowana.", "system-message"));
+  if (fromNext) elements.resetButton.focus();
 }
 
 function selectLesson(id) {
@@ -197,11 +259,7 @@ elements.nextLesson.addEventListener("click", () => {
   const next = lessonList[activeIndex + 1];
   if (!next) return;
   selectLesson(next.id);
-  if (narrowLayout.matches) {
-    elements.title.focus();
-  } else {
-    elements.input.focus();
-  }
+  elements.title.focus();
 });
 window.addEventListener("keydown", (event) => {
   if (event.ctrlKey || event.metaKey || event.isComposing
