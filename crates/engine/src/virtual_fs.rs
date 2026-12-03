@@ -31,6 +31,7 @@ impl VirtualFs {
             Command::Touch(path) => self.touch(&path),
             Command::Cat(path) => self.cat(&path),
             Command::Cp(source, target) => self.cp(&source, &target),
+            Command::Grep(pattern, path) => self.grep(&pattern, &path),
         }
     }
 
@@ -52,6 +53,12 @@ impl VirtualFs {
 
     pub(crate) fn with_home_file(mut self, name: &str, contents: &str) -> Self {
         self.files.insert(self.resolve(name), contents.into());
+        self
+    }
+
+    pub(crate) fn with_home_directory(mut self, path: &str) -> Self {
+        let result = self.mkdir(path);
+        assert_eq!(result.exit_code, 0, "{}", result.stderr);
         self
     }
 
@@ -211,6 +218,29 @@ impl VirtualFs {
 
         self.files.insert(target, contents.clone());
         CommandOutput::success(String::new())
+    }
+
+    fn grep(&self, pattern: &str, input: &str) -> CommandOutput {
+        let Some(contents) = self.file_contents(input).filter(|_| !input.ends_with('/')) else {
+            return CommandOutput {
+                exit_code: 2,
+                ..CommandOutput::failure(format!("grep: ścieżka nie wskazuje pliku: {input}"))
+            };
+        };
+
+        let mut stdout = String::new();
+        for line in contents
+            .split_terminator('\n')
+            .filter(|line| line.contains(pattern))
+        {
+            stdout.push_str(line);
+            stdout.push('\n');
+        }
+        CommandOutput {
+            exit_code: i32::from(stdout.is_empty()),
+            stdout,
+            stderr: String::new(),
+        }
     }
 }
 

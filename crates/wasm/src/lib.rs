@@ -1,4 +1,4 @@
-use linux_lab_engine::{Session, command::CommandOutput};
+use linux_lab_engine::{Session, command::CommandOutput, lesson::lessons};
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
@@ -19,6 +19,14 @@ struct BrowserLesson<'a> {
     goal: &'a str,
     success_message: &'a str,
     hints: &'a [&'a str],
+    example_commands: &'a [&'a str],
+    commands: &'a [&'a str],
+}
+
+#[derive(Serialize)]
+struct BrowserLessonLink {
+    id: &'static str,
+    title: &'static str,
 }
 
 #[wasm_bindgen]
@@ -74,6 +82,21 @@ impl WasmSession {
     }
 
     #[wasm_bindgen(getter)]
+    /// Return the ordered lesson titles and IDs for the lesson picker.
+    ///
+    /// # Panics
+    ///
+    /// Panics only if serialization of the static lesson list fails.
+    #[must_use]
+    pub fn lessons_json(&self) -> String {
+        let links = lessons().map(|lesson| BrowserLessonLink {
+            id: lesson.id,
+            title: lesson.title,
+        });
+        serde_json::to_string(&links).expect("serializing lesson links cannot fail")
+    }
+
+    #[wasm_bindgen(getter)]
     /// Return the lesson data consumed by the thin browser view.
     ///
     /// # Panics
@@ -89,6 +112,8 @@ impl WasmSession {
             goal: lesson.goal,
             success_message: lesson.success_message,
             hints: lesson.hints,
+            example_commands: lesson.example_commands,
+            commands: lesson.commands,
         })
         .expect("serializing lesson data cannot fail")
     }
