@@ -27,6 +27,7 @@ struct BrowserLesson<'a> {
 struct BrowserLessonLink {
     id: &'static str,
     title: &'static str,
+    track: &'static str,
 }
 
 #[wasm_bindgen]
@@ -92,6 +93,7 @@ impl WasmSession {
         let links = lessons().map(|lesson| BrowserLessonLink {
             id: lesson.id,
             title: lesson.title,
+            track: lesson.track.id(),
         });
         serde_json::to_string(&links).expect("serializing lesson links cannot fail")
     }

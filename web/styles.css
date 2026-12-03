@@ -43,7 +43,10 @@ code, kbd { font-family: var(--mono); }
 .sidebar-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 23px; font-size: 15px; font-weight: 700; }
 .sidebar-title span { color: var(--muted); font: 12px var(--mono); }
 .lesson-picker > summary { display: none; }
-.lesson-nav { display: grid; }
+.lesson-nav { max-height: min(63svh, 620px); overflow-y: auto; }
+.lesson-group + .lesson-group { margin-top: 20px; }
+.lesson-group h3 { margin: 0 0 6px; color: var(--muted); font-size: 13px; font-weight: 650; }
+.lesson-entries { display: grid; }
 .lesson-tab {
   display: grid;
   grid-template-columns: 17px minmax(0, 1fr) max-content;
@@ -94,6 +97,7 @@ h1 { margin: 0; font-size: clamp(36px, 3.7vw, 53px); font-weight: 800; line-heig
 .exercise::before { display: block; width: 28px; height: 4px; margin-bottom: 13px; background: var(--text); content: ""; }
 .exercise h2, .lesson-tools h2 { margin: 0; color: var(--muted); font-size: 14px; font-weight: 650; }
 .goal { margin: 15px 0 0; font-size: clamp(24px, 2.4vw, 34px); font-weight: 800; line-height: 1.22; overflow-wrap: anywhere; }
+.goal-practice { font-size: clamp(19px, 1.6vw, 25px); line-height: 1.4; }
 .goal code { color: var(--accent); font-size: .79em; }
 .goal-with-file code { display: block; width: fit-content; max-width: 100%; margin-top: 21px; padding: 10px 16px; background: var(--active); color: var(--accent); font: 700 19px/1.25 var(--mono); }
 .lesson-note { max-width: 29ch; margin: 24px 0 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
@@ -204,7 +208,8 @@ summary { cursor: pointer; }
   .sidebar-title { display: none; }
   .lesson-picker { flex: 1 1 300px; min-width: 0; }
   .lesson-picker > summary { display: list-item; padding: 11px 0; color: var(--text); font-size: 15px; font-weight: 650; }
-  .lesson-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 4px; }
+  .lesson-nav { max-height: none; overflow: visible; margin-bottom: 4px; }
+  .lesson-entries { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .course-progress { flex: 0 1 126px; margin: 0; }
   .course-progress label { margin-bottom: 5px; }
   .workspace { padding-left: 0; padding-top: 24px; column-gap: 25px; }
@@ -239,5 +244,5 @@ summary { cursor: pointer; }
   .enter-help { display: inline; }
 }
 @media (width < 450px) {
-  .lesson-nav { grid-template-columns: minmax(0, 1fr); }
+  .lesson-entries { grid-template-columns: minmax(0, 1fr); }
 }

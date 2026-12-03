@@ -1,4 +1,7 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    borrow::Borrow,
+    collections::{BTreeMap, BTreeSet},
+};
 
 use crate::command::{Command, CommandOutput};
 
@@ -8,6 +11,7 @@ pub struct VirtualFs {
     directories: BTreeSet<String>,
     files: BTreeMap<String, String>,
     cwd: String,
+    changed_directory: bool,
 }
 
 impl VirtualFs {
@@ -19,19 +23,27 @@ impl VirtualFs {
             directories,
             files: BTreeMap::new(),
             cwd: cwd.into(),
+            changed_directory: false,
         }
     }
 
-    pub fn execute(&mut self, command: Command) -> CommandOutput {
-        match command {
+    pub fn execute(&mut self, command: impl Borrow<Command>) -> CommandOutput {
+        match command.borrow() {
             Command::Pwd => CommandOutput::success(format!("{}\n", self.cwd)),
-            Command::Ls(path) => self.ls(path.as_deref().unwrap_or(".")),
-            Command::Cd(path) => self.cd(&path),
-            Command::Mkdir(path) => self.mkdir(&path),
-            Command::Touch(path) => self.touch(&path),
-            Command::Cat(path) => self.cat(&path),
-            Command::Cp(source, target) => self.cp(&source, &target),
-            Command::Grep(pattern, path) => self.grep(&pattern, &path),
+            Command::Ls(path) => self.ls(path.as_deref().unwrap_or("."), false),
+            Command::LsAll(path) => self.ls(path.as_deref().unwrap_or("."), true),
+            Command::Cd(path) => self.cd(path),
+            Command::Mkdir(path) => self.mkdir(path),
+            Command::Touch(path) => self.touch(path),
+            Command::Cat(path) => self.cat(path),
+            Command::Cp(source, target) => self.cp(source, target),
+            Command::Mv(source, target) => self.mv(source, target),
+            Command::Grep(pattern, path) => self.grep(pattern, path),
+            Command::Find {
+                path,
+                files_only,
+                name,
+            } => self.find(path, *files_only, name.as_deref()),
         }
     }
 
@@ -62,12 +74,22 @@ impl VirtualFs {
         self
     }
 
+    pub(crate) fn starting_in(mut self, path: &str) -> Self {
+        self.cwd = self.resolve(path);
+        assert!(self.directories.contains(&self.cwd));
+        self
+    }
+
+    pub(crate) const fn changed_directory(&self) -> bool {
+        self.changed_directory
+    }
+
     #[must_use]
     pub fn current_dir(&self) -> &str {
         &self.cwd
     }
 
-    fn resolve(&self, path: &str) -> String {
+    pub(crate) fn resolve(&self, path: &str) -> String {
         let mut components: Vec<&str> = if path.starts_with('/') {
             Vec::new()
         } else {
@@ -105,7 +127,7 @@ impl VirtualFs {
         path.rsplit('/').next().unwrap_or(path)
     }
 
-    fn ls(&self, input: &str) -> CommandOutput {
+    fn ls(&self, input: &str, show_hidden: bool) -> CommandOutput {
         let path = self.resolve(input);
         if self.files.contains_key(&path) {
             return CommandOutput::success(format!("{}\n", Self::name(&path)));
@@ -114,14 +136,21 @@ impl VirtualFs {
             return CommandOutput::failure(format!("ls: brak takiego pliku lub katalogu: {input}"));
         }
 
-        let mut names = BTreeSet::new();
+        let mut names = if show_hidden {
+            BTreeSet::from([".", ".."])
+        } else {
+            BTreeSet::new()
+        };
         for directory in &self.directories {
-            if directory != &path && Self::parent(directory) == path {
+            if directory != &path
+                && Self::parent(directory) == path
+                && (show_hidden || !Self::name(directory).starts_with('.'))
+            {
                 names.insert(Self::name(directory));
             }
         }
         for file in self.files.keys() {
-            if Self::parent(file) == path {
+            if Self::parent(file) == path && (show_hidden || !Self::name(file).starts_with('.')) {
                 names.insert(Self::name(file));
             }
         }
@@ -141,7 +170,10 @@ impl VirtualFs {
         if !self.directories.contains(&path) {
             return CommandOutput::failure(format!("cd: brak takiego katalogu: {input}"));
         }
-        self.cwd = path;
+        if self.cwd != path {
+            self.changed_directory = true;
+            self.cwd = path;
+        }
         CommandOutput::success(String::new())
     }
 
@@ -218,6 +250,69 @@ impl VirtualFs {
 
         self.files.insert(target, contents.clone());
         CommandOutput::success(String::new())
+    }
+
+    fn mv(&mut self, source_input: &str, target_input: &str) -> CommandOutput {
+        let source = self.resolve(source_input);
+        if source_input.ends_with('/') || !self.files.contains_key(&source) {
+            return CommandOutput::failure(format!(
+                "mv: źródło musi być zwykłym plikiem: {source_input}"
+            ));
+        }
+        let mut target = self.resolve(target_input);
+        if self.directories.contains(&target) {
+            target = format!("{}/{}", target.trim_end_matches('/'), Self::name(&source));
+        } else if target_input.ends_with('/') {
+            return CommandOutput::failure(format!("mv: brak takiego katalogu: {target_input}"));
+        }
+        if source == target
+            || self.directories.contains(&target)
+            || !self.directories.contains(Self::parent(&target))
+        {
+            return CommandOutput::failure(format!("mv: nieprawidłowy cel: {target_input}"));
+        }
+        let contents = self.files.remove(&source).expect("source file was checked");
+        self.files.insert(target, contents);
+        CommandOutput::success(String::new())
+    }
+
+    fn find(&self, input: &str, files_only: bool, pattern: Option<&str>) -> CommandOutput {
+        let start = self.resolve(input);
+        if !(self.directories.contains(&start) || self.files.contains_key(&start)) {
+            return CommandOutput::failure(format!(
+                "find: brak takiego pliku lub katalogu: {input}"
+            ));
+        }
+        let descendant_prefix = format!("{}/", start.trim_end_matches('/'));
+        let candidates = self
+            .files
+            .keys()
+            .chain(self.directories.iter().filter(|_| !files_only));
+        let matches: BTreeSet<_> = candidates
+            .filter_map(|path| {
+                let name = Self::name(path);
+                if let Some(pattern) = pattern {
+                    let matches = pattern
+                        .strip_prefix('*')
+                        .map_or(name == pattern, |suffix| name.ends_with(suffix));
+                    if !matches {
+                        return None;
+                    }
+                }
+                if *path == start {
+                    Some(input.to_owned())
+                } else {
+                    let suffix = path.strip_prefix(&descendant_prefix)?;
+                    Some(format!("{}/{suffix}", input.trim_end_matches('/')))
+                }
+            })
+            .collect();
+        let mut stdout = String::new();
+        for path in matches {
+            stdout.push_str(&path);
+            stdout.push('\n');
+        }
+        CommandOutput::success(stdout)
     }
 
     fn grep(&self, pattern: &str, input: &str) -> CommandOutput {

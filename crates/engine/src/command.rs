@@ -3,12 +3,19 @@
 pub enum Command {
     Pwd,
     Ls(Option<String>),
+    LsAll(Option<String>),
     Cd(String),
     Mkdir(String),
     Touch(String),
     Cat(String),
     Cp(String, String),
+    Mv(String, String),
     Grep(String, String),
+    Find {
+        path: String,
+        files_only: bool,
+        name: Option<String>,
+    },
 }
 
 /// Observable result of a command, modelled like a process result.

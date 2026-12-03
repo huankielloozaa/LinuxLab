@@ -1,6 +1,6 @@
 # Linux Lab [![CI status](https://github.com/huankielloozaa/LinuxLab/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/huankielloozaa/LinuxLab/actions/workflows/ci.yml)
 
-Learn Linux terminal basics with eight guided lessons in Polish. The terminal runs in your browser on a simulated file system, so you can start without installing anything.
+Learn Linux terminal basics with eight guided lessons, three practice tasks, and a final mission in Polish. The terminal runs in your browser on a simulated file system, so you can start without installing anything.
 
 **[▶ Open Linux Lab demo](https://huankielloozaa.github.io/LinuxLab/)**
 
@@ -17,7 +17,9 @@ Learn Linux terminal basics with eight guided lessons in Polish. The terminal ru
 7. **Organizing notes** — create nested directories and put two files in the right place.
 8. **Archiving a report** — copy a report into an existing directory and keep the original.
 
-Each lesson includes progressive hints and a reset button. Linux Lab checks the resulting files or terminal output, depending on the exercise.
+After the lessons, use a parent path without changing directories, rename and reveal a hidden file, and find regular log files by name. In the final mission, locate a nested build log and display its errors.
+
+Each exercise includes progressive hints and a reset button. Linux Lab checks the resulting files, terminal output, or both.
 
 ## Run locally on Windows
 
@@ -56,7 +58,7 @@ The browser uses plain JavaScript for DOM rendering and keyboard input. This kee
 
 ### Safety and scope
 
-The engine runs a deterministic subset of Linux commands against an in-memory file system. It has no access to the host file system or shell. The current command set excludes pipes, redirects, quoting, globs, environment variables, permissions, processes, and networking.
+The engine runs a deterministic subset of Linux commands against an in-memory file system. It has no access to the host file system or shell. Practice supports file moves with `mv`, hidden entries with `ls -a`, and `find -type f -name` with exact names or suffix patterns such as `'*.log'`. General shell quoting and glob expansion, pipes, redirects, environment variables, permissions, processes, and networking are outside the simulator's scope.
 
 ## Roadmap
 

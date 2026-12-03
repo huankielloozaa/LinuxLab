@@ -1,5 +1,7 @@
 use crate::{command::Command, virtual_fs::VirtualFs};
 
+type Observation = fn(&VirtualFs, &Command, &str) -> bool;
+
 #[derive(Debug, Clone)]
 pub enum Completion {
     FileSystem(fn(&VirtualFs) -> bool),
@@ -7,11 +9,31 @@ pub enum Completion {
         command: fn(&Command) -> bool,
         stdout: &'static str,
     },
+    Steps(&'static [Observation]),
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum Track {
+    Lesson,
+    Practice,
+    Final,
+}
+
+impl Track {
+    #[must_use]
+    pub const fn id(self) -> &'static str {
+        match self {
+            Self::Lesson => "lesson",
+            Self::Practice => "practice",
+            Self::Final => "final",
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
 pub struct Lesson {
     pub id: &'static str,
+    pub track: Track,
     pub title: &'static str,
     pub introduction: &'static str,
     pub goal: &'static str,
@@ -24,7 +46,7 @@ pub struct Lesson {
 }
 
 #[must_use]
-pub fn lessons() -> [Lesson; 8] {
+pub fn lessons() -> [Lesson; 12] {
     [
         lesson_one(),
         lesson_two(),
@@ -34,6 +56,10 @@ pub fn lessons() -> [Lesson; 8] {
         read_instruction(),
         organize_notes(),
         archive_report(),
+        crate::practice::file_one_level_up(),
+        crate::practice::hidden_config(),
+        crate::practice::find_logs(),
+        crate::practice::build_failure(),
     ]
 }
 
@@ -41,6 +67,7 @@ pub fn lessons() -> [Lesson; 8] {
 pub fn lesson_one() -> Lesson {
     Lesson {
         id: "create-linux-notes",
+        track: Track::Lesson,
         title: "Pliki i katalogi",
         introduction: "Pracujesz w bezpiecznym, wirtualnym systemie plików. Polecenia nie dotykają plików na Twoim komputerze.",
         goal: "Utwórz plik notatki/linux.txt",
@@ -57,7 +84,7 @@ pub fn lesson_one() -> Lesson {
     }
 }
 
-fn initial_state() -> VirtualFs {
+pub(crate) fn initial_state() -> VirtualFs {
     VirtualFs::new("/home/learner")
 }
 
@@ -67,6 +94,7 @@ const NOTES: &str = "Linux Lab\nĆwiczę pracę z plikami w terminalu.\n";
 pub fn lesson_two() -> Lesson {
     Lesson {
         id: "copy-linux-notes",
+        track: Track::Lesson,
         title: "Kopiowanie plików",
         introduction: "W katalogu domowym jest plik linux.txt. Zrób jego kopię pod nową nazwą. Poleceniem cat możesz sprawdzić zawartość obu plików.",
         goal: "Skopiuj linux.txt do linux-kopia.txt w katalogu domowym i zachowaj oryginał.",
@@ -92,6 +120,7 @@ const LOG: &str = "INFO Uruchomiono usługę\nERROR Brak dostępu do pliku\nWARN
 pub fn lesson_three() -> Lesson {
     Lesson {
         id: "search-error-log",
+        track: Track::Lesson,
         title: "Szukanie w tekście",
         introduction: "W katalogu domowym jest dziennik.txt. Zawiera komunikaty informacyjne, ostrzeżenia i błędy. Użyj grep, żeby wyświetlić tylko błędy.",
         goal: "Wyświetl wszystkie wiersze z dziennik.txt zawierające ERROR.",
@@ -114,6 +143,7 @@ pub fn lesson_three() -> Lesson {
 fn navigation() -> Lesson {
     Lesson {
         id: "navigate-to-archive",
+        track: Track::Lesson,
         title: "Zmiana katalogu",
         introduction: "Katalog archiwum znajduje się w katalogu projekty. Polecenie pwd pokaże Ci, gdzie jesteś.",
         goal: "Przejdź do katalogu projekty/archiwum.",
@@ -139,6 +169,7 @@ fn navigation() -> Lesson {
 fn directory_listing() -> Lesson {
     Lesson {
         id: "list-documents",
+        track: Track::Lesson,
         title: "Listowanie plików",
         introduction: "W katalogu dokumenty czekają dwa pliki. Polecenie ls potrafi wyświetlić zawartość wskazanego katalogu.",
         goal: "Wyświetl listę plików w katalogu dokumenty.",
@@ -169,6 +200,7 @@ const INSTRUCTION: &str =
 fn read_instruction() -> Lesson {
     Lesson {
         id: "read-instructions",
+        track: Track::Lesson,
         title: "Odczyt pliku",
         introduction: "W katalogu start jest krótka instrukcja. Wyświetl całą jej treść w terminalu.",
         goal: "Odczytaj plik start/instrukcja.txt.",
@@ -195,6 +227,7 @@ fn read_instruction() -> Lesson {
 fn organize_notes() -> Lesson {
     Lesson {
         id: "organize-course-notes",
+        track: Track::Lesson,
         title: "Układ notatek",
         introduction: "Przygotuj osobne miejsce na notatki z kursu. Najpierw zbuduj strukturę katalogów, potem dodaj pliki.",
         goal: "Utwórz kurs/lekcje, a w nim pliki terminal.txt oraz pliki.txt.",
@@ -225,6 +258,7 @@ const REPORT: &str = "Raport Linux Lab\nWszystkie ćwiczenia ukończone.\n";
 fn archive_report() -> Lesson {
     Lesson {
         id: "archive-a-report",
+        track: Track::Lesson,
         title: "Kopia w katalogu",
         introduction: "W katalogu domowym masz plik raport.txt i pusty katalog archiwum. Skopiuj raport do archiwum pod tą samą nazwą.",
         goal: "Utwórz archiwum/raport.txt z treścią pliku raport.txt i zachowaj oryginał.",

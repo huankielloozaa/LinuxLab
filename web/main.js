@@ -36,6 +36,11 @@ const session = new WasmSession();
 const narrowLayout = window.matchMedia("(width < 1120px)");
 const phoneLayout = window.matchMedia("(width < 760px)");
 const lessonList = JSON.parse(session.lessons_json);
+const tracks = {
+  lesson: { label: "Lekcja", title: "Lekcje", next: "Następna lekcja" },
+  practice: { label: "Zadanie", title: "Zadania po lekcjach", next: "Następne zadanie" },
+  final: { label: "Misja finałowa", title: "Misja finałowa", next: "Przejdź do misji finałowej" },
+};
 const lessonButtons = lessonList.map(createLessonButton);
 const completed = new Set();
 let lesson;
@@ -44,9 +49,9 @@ const history = [];
 let historyIndex = 0;
 let hintIndex = 0;
 
+renderNavigation();
 renderLesson();
 renderProgress();
-elements.lessonNav.append(...lessonButtons);
 syncPicker();
 narrowLayout.addEventListener("change", syncPicker);
 
@@ -56,6 +61,26 @@ function formatLessonNumber(number) {
 
 function syncPicker() {
   elements.lessonPicker.open = !narrowLayout.matches;
+}
+
+function renderNavigation() {
+  for (const [track, label] of Object.entries(tracks)) {
+    const buttons = lessonButtons.filter((button, index) => lessonList[index].track === track);
+    if (buttons.length === 0) continue;
+    const group = document.createElement("section");
+    group.className = "lesson-group";
+    group.setAttribute("aria-label", label.title);
+    if (track !== "lesson") {
+      const heading = document.createElement("h3");
+      heading.textContent = label.title;
+      group.append(heading);
+    }
+    const entries = document.createElement("div");
+    entries.className = "lesson-entries";
+    entries.append(...buttons);
+    group.append(entries);
+    elements.lessonNav.append(group);
+  }
 }
 
 function createLessonButton(entry, index) {
@@ -100,16 +125,23 @@ function renderProgress() {
 function renderLesson() {
   lesson = JSON.parse(session.lesson_json);
   activeIndex = lessonList.findIndex(({ id }) => id === lesson.id);
+  const { track } = lessonList[activeIndex];
+  const trackEntries = lessonList.filter((entry) => entry.track === track);
+  const number = trackEntries.findIndex(({ id }) => id === lesson.id) + 1;
   lessonButtons.forEach((button, index) => {
     button.setAttribute("aria-pressed", String(index === activeIndex));
   });
-  elements.lessonSummary.textContent = `Lekcja ${activeIndex + 1} z ${lessonButtons.length} · ${lesson.title}`;
-  elements.lessonTotal.textContent = formatLessonNumber(lessonButtons.length);
-  elements.lessonNumber.textContent = `Lekcja ${formatLessonNumber(activeIndex + 1)} / ${formatLessonNumber(lessonButtons.length)}`;
+  const position = track === "final" ? tracks.final.label : `${tracks[track].label} ${number} z ${trackEntries.length}`;
+  elements.lessonSummary.textContent = `${position} · ${lesson.title}`;
+  elements.lessonTotal.textContent = formatLessonNumber(lessonList.filter((entry) => entry.track === "lesson").length);
+  elements.lessonNumber.textContent = track === "final"
+    ? tracks.final.label
+    : `${tracks[track].label} ${formatLessonNumber(number)} / ${formatLessonNumber(trackEntries.length)}`;
   elements.title.textContent = lesson.title;
   const firstLesson = activeIndex === 0;
   elements.introduction.textContent = firstLesson ? "Pierwsze kroki z plikami w terminalu." : lesson.introduction;
   elements.note.hidden = !firstLesson;
+  elements.goal.classList.toggle("goal-practice", track !== "lesson");
   renderGoal(lesson.goal, firstLesson);
   elements.commands.replaceChildren(...lesson.commands.map((command) => {
     const code = document.createElement("code");
@@ -117,7 +149,20 @@ function renderLesson() {
     return code;
   }));
   elements.completionMessage.textContent = lesson.success_message;
-  elements.nextLesson.hidden = activeIndex + 1 >= lessonList.length;
+  const next = lessonList[activeIndex + 1];
+  elements.nextLesson.hidden = !next;
+  if (next) {
+    const arrow = document.createElement("span");
+    arrow.setAttribute("aria-hidden", "true");
+    arrow.textContent = "→";
+    elements.nextLesson.replaceChildren(tracks[next.track].next, arrow);
+  }
+  if (!narrowLayout.matches) {
+    const button = lessonButtons[activeIndex].getBoundingClientRect();
+    const nav = elements.lessonNav.getBoundingClientRect();
+    if (button.bottom > nav.bottom) elements.lessonNav.scrollTop += button.bottom - nav.bottom;
+    if (button.top < nav.top) elements.lessonNav.scrollTop -= nav.top - button.top;
+  }
 }
 
 function renderGoal(text, firstLesson) {
@@ -129,7 +174,7 @@ function renderGoal(text, firstLesson) {
     elements.goal.replaceChildren(file[1], path);
     return;
   }
-  const parts = text.split(/((?:\/?[\w-]+\/)+[\w-]+(?:\.txt)?|\b[\w-]+\.txt\b)/);
+  const parts = text.split(/(\/?(?:[\w.-]+\/)+[\w-]+(?:\.[\w-]+)?|\.?\b[\w-]+\.(?:txt|ini|conf|log)\b|\.log\b)/);
   elements.goal.replaceChildren(...parts.map((part, index) => {
     if (index % 2 === 0) return part;
     const code = document.createElement("code");

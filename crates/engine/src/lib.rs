@@ -5,6 +5,7 @@
 pub mod command;
 pub mod lesson;
 pub mod parser;
+mod practice;
 pub mod virtual_fs;
 
 use command::CommandOutput;
@@ -17,7 +18,7 @@ use virtual_fs::VirtualFs;
 pub struct Session {
     fs: VirtualFs,
     lesson: Lesson,
-    output_complete: bool,
+    matched_steps: usize,
 }
 
 impl Default for Session {
@@ -33,7 +34,7 @@ impl Session {
         Self {
             fs: (lesson.initial_state)(),
             lesson,
-            output_complete: false,
+            matched_steps: 0,
         }
     }
 
@@ -42,16 +43,24 @@ impl Session {
             Ok(command) => command,
             Err(message) => return CommandOutput::failure(message),
         };
-        let expected = match self.lesson.completion {
-            Completion::Output {
-                command: matches,
-                stdout,
-            } if matches(&command) => Some(stdout),
-            _ => None,
-        };
-        let output = self.fs.execute(command);
-        if output.exit_code == 0 && expected == Some(output.stdout.as_str()) {
-            self.output_complete = true;
+        let output = self.fs.execute(&command);
+        if output.exit_code == 0 {
+            match self.lesson.completion {
+                Completion::Output {
+                    command: matches,
+                    stdout,
+                } if matches(&command) && output.stdout == stdout => {
+                    self.matched_steps = 1;
+                }
+                Completion::Steps(steps) => {
+                    if let Some(check) = steps.get(self.matched_steps)
+                        && check(&self.fs, &command, &output.stdout)
+                    {
+                        self.matched_steps += 1;
+                    }
+                }
+                _ => {}
+            }
         }
         output
     }
@@ -60,13 +69,14 @@ impl Session {
     pub fn is_complete(&self) -> bool {
         match self.lesson.completion {
             Completion::FileSystem(check) => check(&self.fs),
-            Completion::Output { .. } => self.output_complete,
+            Completion::Output { .. } => self.matched_steps > 0,
+            Completion::Steps(steps) => self.matched_steps == steps.len(),
         }
     }
 
     pub fn reset(&mut self) {
         self.fs = (self.lesson.initial_state)();
-        self.output_complete = false;
+        self.matched_steps = 0;
     }
 
     /// Select a lesson by ID and start it with a fresh file system.
@@ -324,5 +334,118 @@ mod tests {
             run(&mut session, &[solution]);
             assert!(session.is_complete(), "{id}");
         }
+    }
+
+    #[test]
+    fn parent_path_task_rejects_leaving_and_returning_to_the_initial_directory() {
+        let mut session = Session::new();
+        assert!(session.select_lesson("file-one-level-up"));
+        assert_eq!(session.current_dir(), "/home/learner/projekt/dane");
+        run(&mut session, &["cd ..", "touch README.txt", "cd dane"]);
+        assert!(!session.is_complete());
+
+        session.reset();
+        assert_ne!(session.execute("cd missing").exit_code, 0);
+        run(
+            &mut session,
+            &["cd .", "touch /home/learner/projekt/README.txt"],
+        );
+        assert!(session.is_complete());
+        session.reset();
+        run(&mut session, &["touch ../README.txt"]);
+        assert!(session.is_complete());
+    }
+
+    #[test]
+    fn hidden_config_requires_preserved_content_and_an_actual_listing() {
+        let mut session = Session::new();
+        assert!(session.select_lesson("hide-configuration"));
+        run(
+            &mut session,
+            &["cp ustawienia.ini .ustawienia.ini", "ls -a"],
+        );
+        assert!(!session.is_complete());
+        session.reset();
+        assert_ne!(
+            session
+                .execute("mv ustawienia.ini absent/.ustawienia.ini")
+                .exit_code,
+            0
+        );
+        assert!(session.file_system().is_file("ustawienia.ini"));
+        run(
+            &mut session,
+            &["mv ./ustawienia.ini /home/learner/.ustawienia.ini"],
+        );
+        assert!(!session.is_complete());
+        assert_eq!(session.execute("ls").stdout, "");
+        assert_eq!(
+            session.execute("ls -a .").stdout,
+            ".  ..  .ustawienia.ini\n"
+        );
+        assert!(session.is_complete());
+
+        session.reset();
+        run(
+            &mut session,
+            &[
+                "mv ustawienia.ini .ustawienia.ini",
+                "touch pusty",
+                "cp pusty .ustawienia.ini",
+                "ls -a",
+            ],
+        );
+        assert!(!session.is_complete());
+    }
+
+    #[test]
+    fn find_task_compares_all_paths_and_excludes_directories() {
+        let mut session = Session::new();
+        assert!(session.select_lesson("find-log-files"));
+        assert!(
+            session
+                .execute("find projekty -name '*.log'")
+                .stdout
+                .contains("projekty/cache.log\n")
+        );
+        assert!(!session.is_complete());
+        run(&mut session, &["find projekty/api -type f -name '*.log'"]);
+        assert!(!session.is_complete());
+        run(&mut session, &["cd projekty"]);
+        assert_eq!(
+            session.execute("find . -name '*.log' -type f").stdout,
+            "./api/build.log\n./app.log\n"
+        );
+        assert!(session.is_complete());
+    }
+
+    #[test]
+    fn final_mission_requires_discovery_and_all_errors_from_the_original_log() {
+        let mut session = Session::new();
+        assert!(session.select_lesson("why-build-failed"));
+        run(&mut session, &["grep ERROR logs/ci/ostatni/build.log"]);
+        assert!(!session.is_complete());
+        run(
+            &mut session,
+            &[
+                "find logs -type f -name build.log",
+                "cp logs/ci/ostatni/build.log kopia.log",
+                "grep ERROR kopia.log",
+                "grep modułu logs/ci/ostatni/build.log",
+            ],
+        );
+        assert!(!session.is_complete());
+        run(
+            &mut session,
+            &["grep ERROR /home/learner/logs/ci/ostatni/build.log"],
+        );
+        assert!(session.is_complete());
+        session.reset();
+        assert!(!session.is_complete());
+        run(
+            &mut session,
+            &["ls logs/ci/ostatni", "grep ERROR logs/ci/ostatni/build.log"],
+        );
+        assert!(session.is_complete());
     }
 }

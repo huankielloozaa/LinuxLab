@@ -13,6 +13,11 @@ pub fn parse(input: &str) -> Result<Command, String> {
     if trimmed.is_empty() {
         return Err("Wpisz polecenie.".into());
     }
+    let parts: Vec<_> = trimmed.split_whitespace().collect();
+    if let ["find", arguments @ ..] = parts.as_slice() {
+        return parse_find(arguments)
+            .ok_or_else(|| "find: użyj find KATALOG [-type f] [-name NAZWA lub *.SUFIKS]".into());
+    }
     if trimmed
         .chars()
         .any(|character| UNSUPPORTED_SYNTAX.contains(&character))
@@ -23,11 +28,14 @@ pub fn parse(input: &str) -> Result<Command, String> {
         );
     }
 
-    let parts: Vec<_> = trimmed.split_whitespace().collect();
     match parts.as_slice() {
         ["pwd"] => Ok(Command::Pwd),
         ["ls"] => Ok(Command::Ls(None)),
-        ["ls", path] => Ok(Command::Ls(Some((*path).into()))),
+        ["ls", "-a"] => Ok(Command::LsAll(None)),
+        ["ls", "-a", path] | ["ls", path, "-a"] if !path.starts_with('-') => {
+            Ok(Command::LsAll(Some((*path).into())))
+        }
+        ["ls", path] if !path.starts_with('-') => Ok(Command::Ls(Some((*path).into()))),
         ["cd", path] => Ok(Command::Cd((*path).into())),
         ["mkdir", path] => Ok(Command::Mkdir((*path).into())),
         ["touch", path] => Ok(Command::Touch((*path).into())),
@@ -35,13 +43,16 @@ pub fn parse(input: &str) -> Result<Command, String> {
         ["cp", source, target] if !source.starts_with('-') && !target.starts_with('-') => {
             Ok(Command::Cp((*source).into(), (*target).into()))
         }
+        ["mv", source, target] if !source.starts_with('-') && !target.starts_with('-') => {
+            Ok(Command::Mv((*source).into(), (*target).into()))
+        }
         ["grep", pattern, path] if !pattern.starts_with('-') && !path.starts_with('-') => {
             Ok(Command::Grep((*pattern).into(), (*path).into()))
         }
         [name, ..]
             if !matches!(
                 *name,
-                "pwd" | "ls" | "cd" | "mkdir" | "touch" | "cat" | "cp" | "grep"
+                "pwd" | "ls" | "cd" | "mkdir" | "touch" | "cat" | "cp" | "mv" | "grep"
             ) =>
         {
             Err(format!("Nieznane polecenie: {name}"))
@@ -49,6 +60,47 @@ pub fn parse(input: &str) -> Result<Command, String> {
         [name, ..] => Err(format!("Nieprawidłowe argumenty polecenia: {name}")),
         [] => unreachable!("empty input was handled above"),
     }
+}
+
+fn parse_find(arguments: &[&str]) -> Option<Command> {
+    let [path, filters @ ..] = arguments else {
+        return None;
+    };
+    if path.starts_with('-') || path.chars().any(|c| UNSUPPORTED_SYNTAX.contains(&c)) {
+        return None;
+    }
+    let mut files_only = false;
+    let mut name = None;
+    for pair in filters.chunks(2) {
+        match pair {
+            ["-type", "f"] if !files_only => files_only = true,
+            ["-name", pattern] if name.is_none() => name = Some(parse_find_name(pattern)?.into()),
+            _ => return None,
+        }
+    }
+    Some(Command::Find {
+        path: (*path).into(),
+        files_only,
+        name,
+    })
+}
+
+fn parse_find_name(pattern: &str) -> Option<&str> {
+    let name = pattern
+        .strip_prefix('\'')
+        .and_then(|value| value.strip_suffix('\''))
+        .or_else(|| {
+            pattern
+                .strip_prefix('"')
+                .and_then(|value| value.strip_suffix('"'))
+        })
+        .unwrap_or(pattern);
+    let literal = name.strip_prefix('*').unwrap_or(name);
+    (!name.is_empty()
+        && literal
+            .chars()
+            .all(|c| c.is_alphanumeric() || "._-".contains(c)))
+    .then_some(name)
 }
 
 #[cfg(test)]
@@ -95,5 +147,45 @@ mod tests {
             parse("pwd now"),
             Err("Nieprawidłowe argumenty polecenia: pwd".into())
         );
+    }
+
+    #[test]
+    fn parses_practice_flags_without_enabling_general_shell_syntax() {
+        assert_eq!(parse("ls -a"), Ok(Command::LsAll(None)));
+        assert_eq!(parse("ls . -a"), Ok(Command::LsAll(Some(".".into()))));
+        assert_eq!(
+            parse("mv ustawienia.ini .ustawienia.ini"),
+            Ok(Command::Mv(
+                "ustawienia.ini".into(),
+                ".ustawienia.ini".into()
+            ))
+        );
+        for input in [
+            "find projekty -type f -name '*.log'",
+            "find projekty -name \"*.log\" -type f",
+            "find projekty -type f -name *.log",
+        ] {
+            assert_eq!(
+                parse(input),
+                Ok(Command::Find {
+                    path: "projekty".into(),
+                    files_only: true,
+                    name: Some("*.log".into()),
+                })
+            );
+        }
+        for input in [
+            "find projekty -name",
+            "find projekty -type d",
+            "find projekty -type f -type f",
+            "find projekty -name '*.log' -exec",
+            "find projekty -name '*.log' | cat",
+            "find projekty -name 'a*log'",
+            "ls -l",
+            "mv -f a b",
+            "ls *.log",
+        ] {
+            assert!(parse(input).is_err(), "{input}");
+        }
     }
 }
