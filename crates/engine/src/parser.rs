@@ -35,10 +35,13 @@ pub fn parse(input: &str) -> Result<Command, String> {
         ["cp", source, target] if !source.starts_with('-') && !target.starts_with('-') => {
             Ok(Command::Cp((*source).into(), (*target).into()))
         }
+        ["grep", pattern, path] if !pattern.starts_with('-') && !path.starts_with('-') => {
+            Ok(Command::Grep((*pattern).into(), (*path).into()))
+        }
         [name, ..]
             if !matches!(
                 *name,
-                "pwd" | "ls" | "cd" | "mkdir" | "touch" | "cat" | "cp"
+                "pwd" | "ls" | "cd" | "mkdir" | "touch" | "cat" | "cp" | "grep"
             ) =>
         {
             Err(format!("Nieznane polecenie: {name}"))
@@ -66,6 +69,16 @@ mod tests {
             assert_eq!(
                 parse(input),
                 Err("Nieprawidłowe argumenty polecenia: cp".into())
+            );
+        }
+        assert_eq!(
+            parse("grep ERROR ./dziennik.txt"),
+            Ok(Command::Grep("ERROR".into(), "./dziennik.txt".into()))
+        );
+        for input in ["grep ERROR", "grep -i ERROR", "grep ERROR a b"] {
+            assert_eq!(
+                parse(input),
+                Err("Nieprawidłowe argumenty polecenia: grep".into())
             );
         }
     }

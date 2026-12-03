@@ -8,6 +8,7 @@ pub enum Command {
     Touch(String),
     Cat(String),
     Cp(String, String),
+    Grep(String, String),
 }
 
 /// Observable result of a command, modelled like a process result.

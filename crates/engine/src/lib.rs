@@ -8,7 +8,7 @@ pub mod parser;
 pub mod virtual_fs;
 
 use command::CommandOutput;
-use lesson::{Lesson, lesson_one, lesson_two};
+use lesson::{Completion, Lesson, lesson_one, lessons};
 use parser::parse;
 use virtual_fs::VirtualFs;
 
@@ -17,6 +17,7 @@ use virtual_fs::VirtualFs;
 pub struct Session {
     fs: VirtualFs,
     lesson: Lesson,
+    output_complete: bool,
 }
 
 impl Default for Session {
@@ -32,31 +33,45 @@ impl Session {
         Self {
             fs: (lesson.initial_state)(),
             lesson,
+            output_complete: false,
         }
     }
 
     pub fn execute(&mut self, input: &str) -> CommandOutput {
-        match parse(input) {
-            Ok(command) => self.fs.execute(command),
-            Err(message) => CommandOutput::failure(message),
+        let command = match parse(input) {
+            Ok(command) => command,
+            Err(message) => return CommandOutput::failure(message),
+        };
+        let expected = match self.lesson.completion {
+            Completion::Output {
+                command: matches,
+                stdout,
+            } if matches(&command) => Some(stdout),
+            _ => None,
+        };
+        let output = self.fs.execute(command);
+        if output.exit_code == 0 && expected == Some(output.stdout.as_str()) {
+            self.output_complete = true;
         }
+        output
     }
 
     #[must_use]
     pub fn is_complete(&self) -> bool {
-        (self.lesson.completion)(&self.fs)
+        match self.lesson.completion {
+            Completion::FileSystem(check) => check(&self.fs),
+            Completion::Output { .. } => self.output_complete,
+        }
     }
 
     pub fn reset(&mut self) {
         self.fs = (self.lesson.initial_state)();
+        self.output_complete = false;
     }
 
     /// Select a lesson by ID and start it with a fresh file system.
     pub fn select_lesson(&mut self, id: &str) -> bool {
-        let Some(lesson) = [lesson_one(), lesson_two()]
-            .into_iter()
-            .find(|lesson| lesson.id == id)
-        else {
+        let Some(lesson) = lessons().into_iter().find(|lesson| lesson.id == id) else {
             return false;
         };
         self.lesson = lesson;
@@ -203,5 +218,111 @@ mod tests {
         }
         assert!(!session.file_system().exists("missing"));
         assert!(!session.file_system().exists("ignored"));
+    }
+
+    #[test]
+    fn grep_lesson_requires_all_and_only_matching_lines() {
+        let mut session = Session::new();
+        assert!(session.select_lesson("search-error-log"));
+        run(
+            &mut session,
+            &[
+                "cat dziennik.txt",
+                "grep dostępu dziennik.txt",
+                "grep INFO dziennik.txt",
+            ],
+        );
+        assert!(!session.is_complete());
+
+        let result = session.execute("grep ERROR ./dziennik.txt");
+        assert_eq!(result.exit_code, 0);
+        assert_eq!(
+            result.stdout,
+            "ERROR Brak dostępu do pliku\nERROR Nie zapisano raportu\n"
+        );
+        assert!(session.is_complete());
+        session.execute("pwd");
+        assert!(session.is_complete());
+
+        session.reset();
+        assert!(!session.is_complete());
+        run(
+            &mut session,
+            &["cd /home", "grep ERR /home/learner/dziennik.txt"],
+        );
+        assert!(session.is_complete());
+        assert!(session.select_lesson("create-linux-notes"));
+        assert!(!session.is_complete());
+    }
+
+    #[test]
+    fn grep_distinguishes_no_match_from_a_file_error() {
+        let mut session = Session::new();
+        assert!(session.select_lesson("search-error-log"));
+        for command in ["grep error dziennik.txt", "grep . dziennik.txt"] {
+            let result = session.execute(command);
+            assert_eq!(result.exit_code, 1, "{command}");
+            assert_eq!(result.stdout, "");
+            assert_eq!(result.stderr, "");
+        }
+        for command in [
+            "grep ERROR missing",
+            "grep ERROR .",
+            "grep ERROR dziennik.txt/",
+        ] {
+            let result = session.execute(command);
+            assert_eq!(result.exit_code, 2, "{command}");
+            assert_eq!(result.stdout, "");
+            assert_ne!(result.stderr, "");
+        }
+        assert!(!session.is_complete());
+    }
+
+    #[test]
+    fn new_lessons_check_progress_and_restore_their_initial_state() {
+        let cases: [(&str, &[&str], &str); 5] = [
+            (
+                "navigate-to-archive",
+                &["cd projekty", "pwd"],
+                "cd archiwum",
+            ),
+            ("list-documents", &["ls", "cd dokumenty"], "ls"),
+            (
+                "read-instructions",
+                &["ls start", "grep Sprawdź start/instrukcja.txt"],
+                "cat /home/learner/start/instrukcja.txt",
+            ),
+            (
+                "organize-course-notes",
+                &[
+                    "mkdir kurs",
+                    "mkdir kurs/lekcje",
+                    "touch kurs/lekcje/terminal.txt",
+                    "touch pliki.txt",
+                ],
+                "touch kurs/lekcje/pliki.txt",
+            ),
+            (
+                "archive-a-report",
+                &["touch archiwum/raport.txt", "cp raport.txt inny.txt"],
+                "cp raport.txt archiwum/",
+            ),
+        ];
+
+        let mut session = Session::new();
+        for (id, preparation, solution) in cases {
+            assert!(session.select_lesson(id), "{id}");
+            assert!(!session.is_complete(), "{id}");
+            run(&mut session, preparation);
+            assert!(!session.is_complete(), "{id}");
+            run(&mut session, &[solution]);
+            assert!(session.is_complete(), "{id}");
+            session.reset();
+            assert!(!session.is_complete(), "{id}");
+            assert_eq!(session.current_dir(), "/home/learner", "{id}");
+            run(&mut session, preparation);
+            run(&mut session, &[solution]);
+            assert!(session.is_complete(), "{id}");
+        }
     }
 }

@@ -1,6 +1,6 @@
 # Linux Lab [![CI status](https://github.com/huankielloozaa/LinuxLab/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/huankielloozaa/LinuxLab/actions/workflows/ci.yml)
 
-Learn Linux terminal basics with two guided lessons in Polish. The terminal runs in your browser on a simulated file system, so you can start without installing anything.
+Learn Linux terminal basics with eight guided lessons in Polish. The terminal runs in your browser on a simulated file system, so you can start without installing anything.
 
 **[▶ Open Linux Lab demo](https://huankielloozaa.github.io/LinuxLab/)**
 
@@ -10,8 +10,14 @@ Learn Linux terminal basics with two guided lessons in Polish. The terminal runs
 
 1. **Files and directories** — create `notatki/linux.txt` using commands such as `mkdir` and `touch`.
 2. **Copying files** — use `cp` to copy `linux.txt` to `linux-kopia.txt` and keep the original.
+3. **Searching text** — use `grep` to find the lines containing `ERROR` in a log file.
+4. **Changing directories** — navigate to a nested directory with `cd`.
+5. **Listing files** — use `ls` to see what's inside another directory.
+6. **Reading a file** — display a short instruction file with `cat`.
+7. **Organizing notes** — create nested directories and put two files in the right place.
+8. **Archiving a report** — copy a report into an existing directory and keep the original.
 
-Each lesson includes progressive hints and a reset button. Linux Lab checks the resulting files and accepts different command sequences that reach the goal.
+Each lesson includes progressive hints and a reset button. Linux Lab checks the resulting files or terminal output, depending on the exercise.
 
 ## Run locally on Windows
 
