@@ -1,12 +1,17 @@
 # Linux Lab [![CI status](https://github.com/huankielloozaa/LinuxLab/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/huankielloozaa/LinuxLab/actions/workflows/ci.yml)
 
-Practice Linux terminal basics in your browser with a guided lesson and a simulated file system.
+Learn Linux terminal basics with two guided lessons in Polish. The terminal runs in your browser on a simulated file system, so you can start without installing anything.
 
-![Linux Lab with the Polish lesson on the left and the terminal showing that notatki/linux.txt was created successfully on the right](docs/images/linux-lab-preview.png)
+**[▶ Open Linux Lab demo](https://huankielloozaa.github.io/LinuxLab/)**
 
-## Try your first exercise
+[![Linux Lab showing the first Polish lesson and a successfully created file in the terminal](docs/images/linux-lab-preview.png)](https://huankielloozaa.github.io/LinuxLab/)
 
-Create `notatki/linux.txt` in the simulated terminal. Linux Lab checks what you actually did, not whether you typed one exact command.
+## What you'll practice
+
+1. **Files and directories** — create `notatki/linux.txt` using commands such as `mkdir` and `touch`.
+2. **Copying files** — use `cp` to copy `linux.txt` to `linux-kopia.txt` and keep the original.
+
+Each lesson includes progressive hints and a reset button. Linux Lab checks the resulting files and accepts different command sequences that reach the goal.
 
 ## Run locally on Windows
 
