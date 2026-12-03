@@ -1,45 +1,30 @@
 # Contributing to Linux Lab
 
-Thank you for helping make terminal learning safer and clearer.
-
 ## Development workflow
 
 1. Start from an up-to-date `main` branch.
 2. Create a short-lived branch such as `feat/add-grep` or `fix/path-normalization`.
 3. Keep commits small and describe one logical change in the imperative mood.
-4. Add or update engine tests for every command or validation rule.
-5. Open a pull request; do not deploy Pages from a feature branch.
+4. Open a pull request against `main`.
 
 ## Required local checks
 
-Run these commands from PowerShell before opening a pull request:
+Set up the Windows toolchain using the [README](README.md), then run these checks from the repository root.
 
 ```powershell
 cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --locked -p linux-lab-engine
 cargo check --locked -p linux-lab-wasm --target wasm32-unknown-unknown
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1
 ```
 
-For interface changes, also run the project-subpath preview and complete the lesson using only the keyboard:
+For interface changes, open the local preview and complete an affected lesson using only the keyboard. Check that reset restores the initial state and that you can complete the lesson again.
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\preview.ps1
-```
+## Engine changes
 
-Verify completion, reset, and completion again at `http://localhost:8080/linux-lab/`.
-
-## Architectural rules
-
-- Never execute a real shell command or read host files from the simulator.
-- Keep parsing separate from command execution.
-- Keep command semantics, virtual files, and validation in Rust.
-- Model observable command behavior with standard output, standard error, and an exit code.
-- Store lessons as data, separate from browser views.
-- Validate the effect of a learner's work, not one exact command sequence.
-- Add pipes and redirects only with explicit parser and execution tests.
+Keep command execution confined to the virtual file system. For new syntax or command behavior, cover valid input and expected errors in parser or engine tests as applicable. When changing a lesson, test the resulting file tree or command output and include alternative valid solutions where relevant. See the [architecture overview](README.md#architecture) for the module boundaries.
 
 ## Pull requests
 
-Explain the learner-visible outcome, architecture decisions, tests actually run, and any checks still pending on GitHub. A prepared workflow is not evidence that it passed remotely.
+Describe the behavior that changes, why it changes, and which checks you ran.
