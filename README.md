@@ -1,28 +1,12 @@
-# Linux Lab
+# Linux Lab [![CI status](https://github.com/huankielloozaa/LinuxLab/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/huankielloozaa/LinuxLab/actions/workflows/ci.yml)
 
-Current version: `0.1.0-alpha.1`.
+Practice Linux terminal basics in your browser with a guided lesson and a simulated file system.
 
-Linux Lab is a browser-based learning environment for the Linux terminal. It pairs a Polish lesson with a safe terminal simulator so learners can practice commands without touching their real shell or files.
+![Linux Lab with the Polish lesson on the left and the terminal showing that notatki/linux.txt was created successfully on the right](docs/images/linux-lab-preview.png)
 
-The first lesson asks learners to create `notatki/linux.txt`. The terminal supports `pwd`, `ls`, `cd`, `mkdir`, `touch`, and `cat`, with keyboard history, progressive hints, and reset. The exercise accepts any supported sequence that creates the file at the requested path.
+## Try your first exercise
 
-## Safety and scope
-
-The engine runs a deterministic subset of Linux commands against an in-memory file system. It has no access to the host file system or shell. The current command set excludes pipes, redirects, quoting, globs, environment variables, permissions, processes, and networking.
-
-## Architecture
-
-```text
-crates/engine     Parser, commands, virtual file system, lesson data, validation
-crates/wasm       wasm-bindgen adapter and JSON transport for the browser
-web/              HTML, CSS, and JavaScript for the lesson and terminal
-scripts/          PowerShell build and preview commands
-tools/dev-server  Loopback-only static server for local preview
-```
-
-The engine models each command result as `stdout`, `stderr`, and an exit code. Parsing and execution are separate modules. Lessons are Rust data with an initial state, goal, progressive hints, and an effect-based completion predicate.
-
-The browser uses plain JavaScript for DOM rendering and keyboard input. This keeps the frontend build free of a JavaScript compilation step.
+Create `notatki/linux.txt` in the simulated terminal. Linux Lab checks what you actually did, not whether you typed one exact command.
 
 ## Run locally on Windows
 
@@ -45,14 +29,32 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1
 
 The static output is written to `dist/`.
 
+## Architecture
+
+```text
+crates/engine     Parser, commands, virtual file system, lesson data, validation
+crates/wasm       wasm-bindgen adapter and JSON transport for the browser
+web/              HTML, CSS, and JavaScript for the lesson and terminal
+scripts/          PowerShell build and preview commands
+tools/dev-server  Loopback-only static server for local preview
+```
+
+The engine models each command result as `stdout`, `stderr`, and an exit code. Parsing and execution are separate modules. Lessons are Rust data with an initial state, goal, progressive hints, and an effect-based completion predicate.
+
+The browser uses plain JavaScript for DOM rendering and keyboard input. This keeps the frontend build free of a JavaScript compilation step.
+
+### Safety and scope
+
+The engine runs a deterministic subset of Linux commands against an in-memory file system. It has no access to the host file system or shell. The current command set excludes pipes, redirects, quoting, globs, environment variables, permissions, processes, and networking.
+
+## Roadmap
+
+The current version is `0.1.0-alpha.1`. See [ROADMAP.md](ROADMAP.md) for the planned features and release milestones.
+
 ## GitHub workflows
 
 - [CI](.github/workflows/ci.yml) runs on pull requests and pushes to `main`. It checks formatting, Clippy, engine tests, WASM compilation, the production build, and asset loading under a nested URL.
 - [Deploy GitHub Pages](.github/workflows/pages.yml) runs on manual dispatch from `main` and publishes the contents of `dist/`.
-
-## Roadmap
-
-See [ROADMAP.md](ROADMAP.md) for the planned features and release milestones.
 
 ## Contributing
 
