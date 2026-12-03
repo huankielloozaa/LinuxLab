@@ -17,6 +17,7 @@ struct BrowserLesson<'a> {
     title: &'a str,
     introduction: &'a str,
     goal: &'a str,
+    success_message: &'a str,
     hints: &'a [&'a str],
 }
 
@@ -68,6 +69,10 @@ impl WasmSession {
         self.status_json()
     }
 
+    pub fn select_lesson(&mut self, id: &str) -> Option<String> {
+        self.inner.select_lesson(id).then(|| self.status_json())
+    }
+
     #[wasm_bindgen(getter)]
     /// Return the lesson data consumed by the thin browser view.
     ///
@@ -82,6 +87,7 @@ impl WasmSession {
             title: lesson.title,
             introduction: lesson.introduction,
             goal: lesson.goal,
+            success_message: lesson.success_message,
             hints: lesson.hints,
         })
         .expect("serializing lesson data cannot fail")

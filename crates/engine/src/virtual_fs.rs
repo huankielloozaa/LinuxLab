@@ -30,6 +30,7 @@ impl VirtualFs {
             Command::Mkdir(path) => self.mkdir(&path),
             Command::Touch(path) => self.touch(&path),
             Command::Cat(path) => self.cat(&path),
+            Command::Cp(source, target) => self.cp(&source, &target),
         }
     }
 
@@ -41,7 +42,17 @@ impl VirtualFs {
 
     #[must_use]
     pub fn is_file(&self, path: &str) -> bool {
-        self.files.contains_key(&self.resolve(path))
+        self.file_contents(path).is_some()
+    }
+
+    #[must_use]
+    pub fn file_contents(&self, path: &str) -> Option<&str> {
+        self.files.get(&self.resolve(path)).map(String::as_str)
+    }
+
+    pub(crate) fn with_home_file(mut self, name: &str, contents: &str) -> Self {
+        self.files.insert(self.resolve(name), contents.into());
+        self
     }
 
     #[must_use]
@@ -162,6 +173,44 @@ impl VirtualFs {
             Some(contents) => CommandOutput::success(contents.clone()),
             None => CommandOutput::failure(format!("cat: brak takiego pliku: {input}")),
         }
+    }
+
+    fn cp(&mut self, source_input: &str, target_input: &str) -> CommandOutput {
+        let source = self.resolve(source_input);
+        if self.directories.contains(&source) {
+            return CommandOutput::failure(format!(
+                "cp: kopiowanie katalogów nie jest obsługiwane: {source_input}"
+            ));
+        }
+        let Some(contents) = self
+            .files
+            .get(&source)
+            .filter(|_| !source_input.ends_with('/'))
+        else {
+            return CommandOutput::failure(format!("cp: brak takiego pliku: {source_input}"));
+        };
+
+        let mut target = self.resolve(target_input);
+        if self.directories.contains(&target) {
+            let directory = target.trim_end_matches('/');
+            target = format!("{directory}/{}", Self::name(&source));
+        } else if target_input.ends_with('/') {
+            return CommandOutput::failure(format!("cp: brak takiego katalogu: {target_input}"));
+        }
+        if source == target {
+            return CommandOutput::failure("cp: źródło i cel to ten sam plik");
+        }
+        if self.directories.contains(&target) {
+            return CommandOutput::failure(format!("cp: cel jest katalogiem: {target}"));
+        }
+        if !self.directories.contains(Self::parent(&target)) {
+            return CommandOutput::failure(format!(
+                "cp: brak katalogu nadrzędnego: {target_input}"
+            ));
+        }
+
+        self.files.insert(target, contents.clone());
+        CommandOutput::success(String::new())
     }
 }
 

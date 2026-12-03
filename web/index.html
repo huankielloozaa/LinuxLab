@@ -12,11 +12,13 @@
       <a class="brand" href="./" aria-label="Linux Lab — strona główna">
         <span class="brand-mark" aria-hidden="true">$_</span><span>Linux Lab</span>
       </a>
-      <span class="stage">Lekcja 01 · Podstawy</span>
+      <select id="lesson-select" class="stage" aria-label="Wybierz lekcję" disabled>
+        <option value="create-linux-notes">1. Pliki i katalogi</option>
+        <option value="copy-linux-notes">2. Kopiowanie plików</option>
+      </select>
     </header>
     <main class="workspace">
       <section class="lesson-panel" aria-labelledby="lesson-title">
-        <p class="eyebrow">Pierwsze kroki</p>
         <h1 id="lesson-title">Ładowanie lekcji…</h1>
         <p id="lesson-introduction" class="introduction"></p>
         <div class="goal-card">
@@ -24,7 +26,7 @@
         </div>
         <div class="commands" aria-labelledby="commands-title">
           <h2 id="commands-title">Dostępne polecenia</h2>
-          <div class="command-list"><code>pwd</code><code>ls</code><code>cd</code><code>mkdir</code><code>touch</code><code>cat</code></div>
+          <div class="command-list"><code>pwd</code><code>ls</code><code>cd</code><code>mkdir</code><code>touch</code><code>cat</code><code>cp</code></div>
         </div>
         <div id="hint" class="hint" aria-live="polite" hidden></div>
         <div class="lesson-actions">
@@ -46,7 +48,7 @@
           </form>
         </div>
         <div id="completion" class="completion" role="status" tabindex="-1" hidden>
-          <span aria-hidden="true">✓</span><div><strong>Zadanie zaliczone</strong><p>Plik <code>notatki/linux.txt</code> istnieje.</p></div>
+          <span aria-hidden="true">✓</span><div><strong>Zadanie zaliczone</strong><p id="completion-message"></p></div>
         </div>
         <p class="keyboard-help">Enter — wykonaj · ↑/↓ — historia poleceń</p>
       </section>

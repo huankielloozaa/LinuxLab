@@ -32,7 +32,15 @@ pub fn parse(input: &str) -> Result<Command, String> {
         ["mkdir", path] => Ok(Command::Mkdir((*path).into())),
         ["touch", path] => Ok(Command::Touch((*path).into())),
         ["cat", path] => Ok(Command::Cat((*path).into())),
-        [name, ..] if !matches!(*name, "pwd" | "ls" | "cd" | "mkdir" | "touch" | "cat") => {
+        ["cp", source, target] if !source.starts_with('-') && !target.starts_with('-') => {
+            Ok(Command::Cp((*source).into(), (*target).into()))
+        }
+        [name, ..]
+            if !matches!(
+                *name,
+                "pwd" | "ls" | "cd" | "mkdir" | "touch" | "cat" | "cp"
+            ) =>
+        {
             Err(format!("Nieznane polecenie: {name}"))
         }
         [name, ..] => Err(format!("Nieprawidłowe argumenty polecenia: {name}")),
@@ -50,6 +58,16 @@ mod tests {
         assert_eq!(parse("pwd"), Ok(Command::Pwd));
         assert_eq!(parse("ls .."), Ok(Command::Ls(Some("..".into()))));
         assert_eq!(parse("touch ./a"), Ok(Command::Touch("./a".into())));
+        assert_eq!(
+            parse("cp ./a /home/learner/b"),
+            Ok(Command::Cp("./a".into(), "/home/learner/b".into()))
+        );
+        for input in ["cp", "cp a", "cp a b c", "cp -r a"] {
+            assert_eq!(
+                parse(input),
+                Err("Nieprawidłowe argumenty polecenia: cp".into())
+            );
+        }
     }
 
     #[test]
